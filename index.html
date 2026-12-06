@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>사주 미리보기</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#111827;--sub:#4b5563;--line:#e5e7eb;--pri:#1e3a5f}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+.preview-banner{position:sticky;top:0;z-index:200;background:#7c2d12;color:#fff7ed;font:600 12px/1.4 'Noto Sans KR',sans-serif;text-align:center;padding:6px 10px;letter-spacing:-.01em}
+.preview-banner a{color:#ffedd5;font-weight:700}
+.preview-banner a{display:none}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+h1{font-size:22px;margin:0 0 8px}
+.lead{color:var(--sub);margin:0 0 16px}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px;font-weight:700}
+.row{display:flex;gap:8px}
+input[type=password]{flex:1;min-width:0;font-size:16px;padding:12px 14px;border:1px solid #cfd4dc;border-radius:10px}
+button{font-size:15px;font-weight:700;padding:12px 16px;border:0;border-radius:10px;background:var(--pri);color:#fff;cursor:pointer}
+button:disabled{opacity:.6}
+.msg{margin-top:10px;font-size:14px;min-height:20px}
+.msg.err{color:#b42318}
+.hidden{display:none!important}
+.hint{font-size:12px;color:var(--sub);margin-top:12px}
+.progress{height:6px;background:#eef2f6;border-radius:99px;overflow:hidden;margin-top:8px}
+.progress i{display:block;height:100%;width:0;background:var(--pri)}
+#app .card{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:10px 0;text-decoration:none;color:inherit}
+#app .card strong{display:block;font-size:17px;color:var(--pri);margin-bottom:4px}
+#app .card span{color:var(--sub);font-size:14px}
+#nojs{background:#fff4e5;border:1px solid #fbd38d;border-radius:14px;padding:16px;font-size:14px;color:#7a2e0e}
+</style>
+</head>
+<body>
+<div class="preview-banner" role="status">미리보기 · 실제 사이트에는 아직 배포되지 않았습니다</div>
+<main>
+  <div id="nojs">
+    <h2>이 화면에서는 열람할 수 없습니다</h2>
+    비밀번호 입력 기능이 작동하려면 브라우저(Chrome, Safari, Samsung Internet, Edge)로 열어 주세요.
+  </div>
+  <section id="lock" class="panel hidden">
+    <form id="pwForm" autocomplete="off">
+      <h1>사주 미리보기</h1>
+      <p class="lead">배포 전 휴대폰 확인용입니다. 열람 비밀번호를 입력해 주세요.</p>
+      <label for="pw">열람 비밀번호</label>
+      <div class="row">
+        <input id="pw" type="password" placeholder="비밀번호 입력" autocomplete="off" required>
+        <button id="pwBtn" type="submit">열기</button>
+      </div>
+      <div id="pwMsg" class="msg"></div>
+      <div id="prog" class="progress hidden"><i></i></div>
+      <p class="hint">비밀번호는 이 기기 안에서만 쓰이며 어디에도 전송되지 않습니다. 모아타운 소유주 조회와 같습니다.</p>
+    </form>
+  </section>
+  <section id="app" class="hidden"></section>
+</main>
+<script>
+/* 순수 JS PBKDF2-HMAC-SHA256 + AES-256-GCM 복호화 (crypto.subtle 이 없는 환경용 대체 구현) */
+var MiniCrypto = (function(){
+  'use strict';
+  var K = new Int32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  var IV = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  var W = new Int32Array(64);
+  // st: 이전 상태(8 words), m: 16 words, out: 결과(8 words)
+  function compress(st, m, out){
+    var i, t1, t2, a=st[0]|0,b=st[1]|0,c=st[2]|0,d=st[3]|0,e=st[4]|0,f=st[5]|0,g=st[6]|0,h=st[7]|0;
+    for (i=0;i<16;i++) W[i]=m[i]|0;
+    for (i=16;i<64;i++){
+      var x=W[i-15], y=W[i-2];
+      W[i]=(((x>>>7|x<<25)^(x>>>18|x<<14)^(x>>>3)) + W[i-7] + ((y>>>17|y<<15)^(y>>>19|y<<13)^(y>>>10)) + W[i-16])|0;
+    }
+    for (i=0;i<64;i++){
+      t1=(h + ((e>>>6|e<<26)^(e>>>11|e<<21)^(e>>>25|e<<7)) + ((e&f)^(~e&g)) + K[i] + W[i])|0;
+      t2=(((a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10)) + ((a&b)^(a&c)^(b&c)))|0;
+      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
+    }
+    out[0]=(st[0]+a)|0; out[1]=(st[1]+b)|0; out[2]=(st[2]+c)|0; out[3]=(st[3]+d)|0;
+    out[4]=(st[4]+e)|0; out[5]=(st[5]+f)|0; out[6]=(st[6]+g)|0; out[7]=(st[7]+h)|0;
+  }
+  // 상태 st 에서 이어서 bytes 를 해시 (prefixLen: 이미 처리된 바이트 수)
+  function hashFrom(st, bytes, prefixLen){
+    var len=bytes.length, total=len+prefixLen, nb=((len+9+63)>>6), buf=new Uint8Array(nb*64);
+    buf.set(bytes); buf[len]=0x80;
+    var bits=total*8, end=nb*64;
+    buf[end-4]=(bits>>>24)&255; buf[end-3]=(bits>>>16)&255; buf[end-2]=(bits>>>8)&255; buf[end-1]=bits&255;
+    buf[end-5]=Math.floor(bits/4294967296)&255;
+    var s=Int32Array.from(st), m=new Int32Array(16);
+    for (var bl=0; bl<nb; bl++){
+      for (var j=0;j<16;j++){ var o=bl*64+j*4; m[j]=(buf[o]<<24)|(buf[o+1]<<16)|(buf[o+2]<<8)|buf[o+3]; }
+      compress(s, m, s);
+    }
+    return s;
+  }
+  function wordsToBytes(w){ var b=new Uint8Array(w.length*4); for (var i=0;i<w.length;i++){ b[i*4]=w[i]>>>24; b[i*4+1]=w[i]>>>16; b[i*4+2]=w[i]>>>8; b[i*4+3]=w[i]; } return b; }
+  function sha256(bytes){ return wordsToBytes(hashFrom(IV, bytes, 0)); }
+
+  function cat(a, b){ var o=new Uint8Array(a.length+b.length); o.set(a); o.set(b, a.length); return o; }
+  // HMAC-SHA256 (RFC 2104)
+  function hmac(key, msg){
+    if (key.length > 64) key = sha256(key);
+    var k=new Uint8Array(64); k.set(key);
+    var ip=new Uint8Array(64), op=new Uint8Array(64);
+    for (var i=0;i<64;i++){ ip[i]=k[i]^0x36; op[i]=k[i]^0x5c; }
+    return sha256(cat(op, sha256(cat(ip, msg))));
+  }
+  // HKDF-SHA256 (RFC 5869), 출력 32바이트
+  function hkdf32(ikm, salt, info){
+    var prk = hmac(salt && salt.length ? salt : new Uint8Array(32), ikm);
+    return hmac(prk, cat(info, new Uint8Array([1])));
+  }
+  // PBKDF2-HMAC-SHA256, 출력 32바이트(1블록). onProgress(0..1) 선택.
+  function pbkdf2(pwBytes, salt, iter, onProgress){
+    if (pwBytes.length > 64) pwBytes = sha256(pwBytes);
+    var k=new Uint8Array(64); k.set(pwBytes);
+    var ip=new Uint8Array(64), op=new Uint8Array(64);
+    for (var i=0;i<64;i++){ ip[i]=k[i]^0x36; op[i]=k[i]^0x5c; }
+    var m=new Int32Array(16), istate=new Int32Array(8), ostate=new Int32Array(8);
+    for (i=0;i<16;i++) m[i]=(ip[i*4]<<24)|(ip[i*4+1]<<16)|(ip[i*4+2]<<8)|ip[i*4+3];
+    compress(IV, m, istate);
+    for (i=0;i<16;i++) m[i]=(op[i*4]<<24)|(op[i*4+1]<<16)|(op[i*4+2]<<8)|op[i*4+3];
+    compress(IV, m, ostate);
+    var msg=new Uint8Array(salt.length+4); msg.set(salt); msg[salt.length+3]=1;
+    var inner=hashFrom(istate, msg, 64);
+    var u=hashFrom(ostate, wordsToBytes(inner), 64);
+    var acc=Int32Array.from(u);
+    // 이후 반복: 32바이트 입력 → 고정 패딩 1블록
+    var blk=new Int32Array(16); blk[8]=0x80000000|0; blk[15]=768;
+    var tmp=new Int32Array(8);
+    var step = Math.max(1, Math.floor(iter/50));
+    return new Promise(function(resolve){
+      var n=1;
+      function run(){
+        var stop=Math.min(iter, n+step);
+        for (; n<stop; n++){
+          for (var j=0;j<8;j++) blk[j]=u[j];
+          compress(istate, blk, tmp);
+          for (j=0;j<8;j++) blk[j]=tmp[j];
+          compress(ostate, blk, u);
+          for (j=0;j<8;j++) acc[j]^=u[j];
+        }
+        if (onProgress) onProgress(n/iter);
+        if (n<iter) setTimeout(run, 0); else resolve(wordsToBytes(acc));
+      }
+      run();
+    });
+  }
+
+  // ---- AES-256 (암호화 방향만 필요: CTR/GCM) ----
+  var SBOX=new Uint8Array(256), T0=new Uint32Array(256), T1=new Uint32Array(256), T2=new Uint32Array(256), T3=new Uint32Array(256);
+  (function(){
+    var p=1, q=1, i;
+    do {
+      p = p ^ ((p<<1)&255) ^ (p & 0x80 ? 0x1b : 0);
+      q ^= q<<1; q ^= q<<2; q ^= q<<4; q &= 255; if (q & 0x80) q ^= 0x09;
+      var x = q ^ ((q<<1|q>>>7)&255) ^ ((q<<2|q>>>6)&255) ^ ((q<<3|q>>>5)&255) ^ ((q<<4|q>>>4)&255);
+      SBOX[p] = (x ^ 0x63) & 255;
+    } while (p !== 1);
+    SBOX[0]=0x63;
+    for (i=0;i<256;i++){
+      var s=SBOX[i], s2=((s<<1)^(s&0x80?0x1b:0))&255, s3=s2^s;
+      T0[i]=((s2<<24)|(s<<16)|(s<<8)|s3)>>>0;
+      T1[i]=((s3<<24)|(s2<<16)|(s<<8)|s)>>>0;
+      T2[i]=((s<<24)|(s3<<16)|(s2<<8)|s)>>>0;
+      T3[i]=((s<<24)|(s<<16)|(s3<<8)|s2)>>>0;
+    }
+  })();
+  function expandKey(key){
+    var nk=8, nr=14, w=new Uint32Array(4*(nr+1)), i, t, rcon=1;
+    for (i=0;i<nk;i++) w[i]=((key[4*i]<<24)|(key[4*i+1]<<16)|(key[4*i+2]<<8)|key[4*i+3])>>>0;
+    for (i=nk;i<w.length;i++){
+      t=w[i-1];
+      if (i%nk===0){
+        t=((SBOX[(t>>>16)&255]<<24)|(SBOX[(t>>>8)&255]<<16)|(SBOX[t&255]<<8)|SBOX[t>>>24])^(rcon<<24);
+        rcon=((rcon<<1)^(rcon&0x80?0x1b:0))&255;
+      } else if (i%nk===4){
+        t=(SBOX[t>>>24]<<24)|(SBOX[(t>>>16)&255]<<16)|(SBOX[(t>>>8)&255]<<8)|SBOX[t&255];
+      }
+      w[i]=(w[i-nk]^t)>>>0;
+    }
+    return w;
+  }
+  function encBlock(w, inp, out){ // inp/out: Uint32Array(4)
+    var s0=inp[0]^w[0], s1=inp[1]^w[1], s2=inp[2]^w[2], s3=inp[3]^w[3], t0,t1,t2,t3, k=4;
+    for (var r=1;r<14;r++){
+      t0=T0[s0>>>24]^T1[(s1>>>16)&255]^T2[(s2>>>8)&255]^T3[s3&255]^w[k];
+      t1=T0[s1>>>24]^T1[(s2>>>16)&255]^T2[(s3>>>8)&255]^T3[s0&255]^w[k+1];
+      t2=T0[s2>>>24]^T1[(s3>>>16)&255]^T2[(s0>>>8)&255]^T3[s1&255]^w[k+2];
+      t3=T0[s3>>>24]^T1[(s0>>>16)&255]^T2[(s1>>>8)&255]^T3[s2&255]^w[k+3];
+      s0=t0; s1=t1; s2=t2; s3=t3; k+=4;
+    }
+    out[0]=(((SBOX[s0>>>24]<<24)|(SBOX[(s1>>>16)&255]<<16)|(SBOX[(s2>>>8)&255]<<8)|SBOX[s3&255])^w[k])>>>0;
+    out[1]=(((SBOX[s1>>>24]<<24)|(SBOX[(s2>>>16)&255]<<16)|(SBOX[(s3>>>8)&255]<<8)|SBOX[s0&255])^w[k+1])>>>0;
+    out[2]=(((SBOX[s2>>>24]<<24)|(SBOX[(s3>>>16)&255]<<16)|(SBOX[(s0>>>8)&255]<<8)|SBOX[s1&255])^w[k+2])>>>0;
+    out[3]=(((SBOX[s3>>>24]<<24)|(SBOX[(s0>>>16)&255]<<16)|(SBOX[(s1>>>8)&255]<<8)|SBOX[s2&255])^w[k+3])>>>0;
+  }
+  function gmul(x, h){ // GF(2^128) 곱셈, x/h: Uint32Array(4), 결과는 x 에 저장
+    var z0=0,z1=0,z2=0,z3=0, v0=h[0],v1=h[1],v2=h[2],v3=h[3];
+    for (var i=0;i<128;i++){
+      if ((x[i>>>5]>>>(31-(i&31)))&1){ z0^=v0; z1^=v1; z2^=v2; z3^=v3; }
+      var lsb=v3&1;
+      v3=(v3>>>1)|(v2<<31); v2=(v2>>>1)|(v1<<31); v1=(v1>>>1)|(v0<<31); v0=v0>>>1;
+      if (lsb) v0^=0xe1000000;
+    }
+    x[0]=z0>>>0; x[1]=z1>>>0; x[2]=z2>>>0; x[3]=z3>>>0;
+  }
+  function rd(b,o){ return ((b[o]<<24)|(b[o+1]<<16)|(b[o+2]<<8)|b[o+3])>>>0; }
+  // AES-256-GCM 복호화 (iv 12바이트, data = 암호문||태그16). 태그 불일치 시 예외.
+  function gcmDecrypt(key, iv, data){
+    if (iv.length!==12) throw new Error('iv');
+    var w=expandKey(key), zero=new Uint32Array(4), H=new Uint32Array(4);
+    encBlock(w, zero, H);
+    var clen=data.length-16, ct=data.subarray(0,clen), tag=data.subarray(clen);
+    var X=new Uint32Array(4), blk=new Uint32Array(4), i, j;
+    for (i=0;i<clen;i+=16){
+      var pad=new Uint8Array(16); pad.set(ct.subarray(i, Math.min(clen,i+16)));
+      X[0]^=rd(pad,0); X[1]^=rd(pad,4); X[2]^=rd(pad,8); X[3]^=rd(pad,12);
+      gmul(X, H);
+    }
+    var bits=clen*8;
+    X[2]^=Math.floor(bits/4294967296)>>>0; X[3]^=bits>>>0; gmul(X, H);
+    var j0=new Uint32Array([rd(iv,0),rd(iv,4),rd(iv,8),1]), ek=new Uint32Array(4);
+    encBlock(w, j0, ek);
+    var diff=0, tw=[rd(tag,0),rd(tag,4),rd(tag,8),rd(tag,12)];
+    for (i=0;i<4;i++) diff|=((X[i]^ek[i])>>>0)^tw[i];
+    if (diff!==0) throw new Error('인증 실패');
+    var out=new Uint8Array(clen), ctr=new Uint32Array(j0), ks=new Uint32Array(4);
+    for (i=0;i<clen;i+=16){
+      ctr[3]=(ctr[3]+1)>>>0; encBlock(w, ctr, ks);
+      for (j=0;j<16 && i+j<clen;j++) out[i+j]=ct[i+j]^((ks[j>>>2]>>>(24-8*(j&3)))&255);
+    }
+    return out;
+  }
+  return { pbkdf2: pbkdf2, gcmDecrypt: gcmDecrypt, sha256: sha256, hmac: hmac, hkdf32: hkdf32 };
+})();
+if (typeof module !== 'undefined') module.exports = MiniCrypto;
+
+</script>
+<script>
+(function(){
+'use strict';
+var ENC = {"v":2,"kdf":"PBKDF2-SHA256+HKDF-SHA256","iter":1000000,"salt":"1miIT7n+wHZDqtTBaFuKwg==","asalt":"B9XRcNXppXbUBWVQLmEA+w==","nsalt":"SIERDTSJmqYro+cJ3azabw==","iv":"j++TZ8kKzpba7bfW","hlen":16,"ct":"Km9jV4ilbRxRikUlTYu/TxOtzSoX0Xm3jaI69oMl93R5X2hzz3k6yoseHHVjZLUDDSnBNmExZ029hbMKqnaLLF4NB1wgkRDlmSB6LvDtgghh/5fdf788DeUXfR6pQhEauTyX7sT+Tga7xZ9zWIOlRCPMUlOwNss3M9/khlHceJJxhjsaISq/tg3XtR2nFut8/yFP3BLdPwDTMDt4ysmF8iXaLzNN6wfWBCnkPVps3my5xIuyfgNpzpeM1QggQliIdrPDHqsg4S8EdcM1cuywTUSgTNDeCYn4vMyMsnEaxi9mSC2vN8Gb8/Dr/C75csWFvvelv1HDMgrKvrU334Kx/O66JmHVpFZBoAkb8pIHRogpMxK/iRiFtP9mlVg8pPqx+fUk4AzGFith68J5LViBbSGOQRq20QJsBQHDp2HL9wYCIDNck9sJHky7XtnnyPB31BDFKSrn3mLQ+IHq1BInCUwlEmZ3SGto96ymeVC9Ac0jcef721AM4Ga3aG4E1IAcnSTAnlsQgXKKwXoKQV1wNEjJayC7aenWVtcyLjW+lSVQnRIfw9HzgFs+kQvuHBFIG7MnRblVIwDbLbhvOX/+meHutbLHqkHYvKRd/Mm3rZBdS/kw8lecA6ST+jb/LIeLbzO8ecLlOnVsVqtpdzDqLL27RoDG1TtlMrzrr7QC88QETyegNO38uP7dRF+jIXlrEqcUCveoNf5+ugQ3CG/pXQeuRbyRVOVQsEKi3AQ0Sg7ESyj8p0elEZsmQ/m/ncKMHlLht4zX7uSWLgXtjddmcPROLcwygEiEx0OPSt4cqWMRE5gN52Lm2cAqn06idVY0kZKOtFghqAw6OL3MI8oQKGK7zRIRWezBYrsiRBk2OY/2FMH8KlQDFJA13SHXArlEftFtgH7bp209lUfnaNxV2QJ0djbtOslzH1j4UHccq/f3bot+ceBqTapyK5NCdzewWjQ+7wD/Z0cQC7PgeaHNwo9vlnBqSuXOAutkRFG2fRHRR+PDRWzyxGcksra4/1OqTB1TquQWMaghzY4O+68HjvIXZ88iATkFY4NiC1sFpm+t+TbXvhEJQSC6s3oxKN8yrteAAizec46po3U2PZPXNU+41oXdxUicBQX62k3JCC7Aai1uTrFohoq4DZr31mk1fi5DkcJW8ifRPcWQYkPNxx8="};
+var $ = function(s){ return document.querySelector(s); };
+document.getElementById('nojs').classList.add('hidden');
+$('#lock').classList.remove('hidden');
+function b64(s){ var bin = atob(s), u = new Uint8Array(bin.length); for (var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+function utf8(s){ return (typeof TextEncoder !== 'undefined') ? new TextEncoder().encode(s) : new Uint8Array(unescape(encodeURIComponent(s)).split('').map(function(c){return c.charCodeAt(0);})); }
+function fromUtf8(b){ if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(b); var s=''; for (var i=0;i<b.length;i+=8192) s+=String.fromCharCode.apply(null, b.subarray(i,i+8192)); return decodeURIComponent(escape(s)); }
+function hasSubtle(){ try { return !!(window.crypto && window.crypto.subtle && window.crypto.subtle.deriveKey); } catch(e){ return false; } }
+var INFO_AES = 'moatown/v2/aes-256-gcm', INFO_NAME = 'moatown/v2/name-hmac-sha256';
+function decryptSubtle(pw){
+  var cs = window.crypto.subtle, mk;
+  return cs.importKey('raw', utf8(pw), 'PBKDF2', false, ['deriveBits']).then(function(km){
+    return cs.deriveBits({name:'PBKDF2', salt:b64(ENC.salt), iterations:ENC.iter, hash:'SHA-256'}, km, 256);
+  }).then(function(master){
+    return cs.importKey('raw', master, 'HKDF', false, ['deriveKey']);
+  }).then(function(k){
+    mk = k;
+    return cs.deriveKey({name:'HKDF', hash:'SHA-256', salt:b64(ENC.asalt), info:utf8(INFO_AES)}, mk, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  }).then(function(key){
+    return cs.decrypt({name:'AES-GCM', iv:b64(ENC.iv)}, key, b64(ENC.ct));
+  }).then(function(pt){
+    return {bytes: new Uint8Array(pt)};
+  });
+}
+function decryptFallback(pw, onP){
+  return MiniCrypto.pbkdf2(utf8(pw), b64(ENC.salt), ENC.iter, onP).then(function(master){
+    var bytes = MiniCrypto.gcmDecrypt(MiniCrypto.hkdf32(master, b64(ENC.asalt), utf8(INFO_AES)), b64(ENC.iv), b64(ENC.ct));
+    return {bytes: bytes};
+  });
+}
+var BAD = 'BADPW';
+function decrypt(pw, onP){
+  var fb = function(){ return decryptFallback(pw, onP).catch(function(){ throw BAD; }); };
+  if (window.FORCE_FALLBACK || !hasSubtle()) return fb();
+  return decryptSubtle(pw).catch(function(e){
+    if (e && e.name === 'OperationError') throw BAD;
+    return fb();
+  });
+}
+$('#pwForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var btn = $('#pwBtn'), msg = $('#pwMsg'), prog = $('#prog'), bar = prog.querySelector('i');
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = '확인 중… (몇 초 걸릴 수 있어요)';
+  bar.style.width = '0'; prog.classList.add('hidden');
+  var onP = function(r){ prog.classList.remove('hidden'); bar.style.width = Math.round(r*100) + '%'; };
+  var pw = $('#pw').value;
+  setTimeout(function(){
+    decrypt(pw, onP).then(function(r){
+      $('#pw').value = '';
+      $('#app').innerHTML = fromUtf8(r.bytes);
+      $('#lock').classList.add('hidden'); $('#app').classList.remove('hidden');
+    }).catch(function(err){
+      msg.className = 'msg err';
+      msg.textContent = err === BAD ? '비밀번호가 올바르지 않습니다.' : '이 브라우저에서 암호 해제에 실패했습니다. Chrome·Safari·Edge·삼성 인터넷으로 열어 주세요.';
+    }).then(function(){ btn.disabled = false; prog.classList.add('hidden'); });
+  }, 30);
+});
+})();
+</script>
+</body>
+</html>
