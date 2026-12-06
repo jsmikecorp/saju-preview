@@ -42,7 +42,13 @@
   function renderLove(r, box) {
     if (r.error) { C.error(box, r.error); return; }
     var ds = r.pillars.day.stem, dp = r.pillars.day, dt = LOVE[E.STEM[ds]];
-    var h = C.warningsHtml(r) + C.metaLine(r) + '<h2 style="margin-top:6px">내 사주 요약</h2>' + C.pillarGrid(r) + C.notesHtml(r);
+    var cards = window.SajuCards.html(r, 'love');
+    var h = C.warningsHtml(r) + C.metaLine(r);
+    h += '<p class="lead" style="margin-top:8px">쉬운 말로 먼저 풀어 보았어요. 명식표와 도화살·배우자궁은 아래 ‘자세히 보기’에 모아 두었습니다.</p>';
+    h += cards.html;
+    h += '<p class="disclaimer">연애 사주는 전통 명리의 해석을 소개하는 재미·참고용 정보입니다. 과학적으로 검증된 성격 진단이나 연애 결과의 예언이 아니며, 관계에 대한 판단과 책임은 본인에게 있습니다.</p>';
+    h += '<details class="easy-more"><summary>자세히 보기 · 명식표, 배우자궁, 도화살</summary>';
+    h += '<h3>내 사주 요약</h3>' + C.pillarGrid(r) + C.notesHtml(r);
     h += '<h3>연애 스타일: ' + E.STEM[ds] + '(' + E.STEM_H[ds] + ') — ' + dt[0] + '</h3><p>' + dt[1] + '</p><p><strong>연애에서 챙길 점:</strong> ' + dt[2] + '</p>';
     var spouseGod = E.tenGod(ds, E.brMainStem(dp.branch));
     h += '<h3>배우자궁(일지): ' + E.BR[dp.branch] + '(' + E.BR_H[dp.branch] + ')</h3><p>일주의 아래 글자 일지는 명리에서 가장 가까운 사람, 특히 배우자 자리로 보는 곳입니다. 내 일지의 본기는 일간 기준 <strong>' + spouseGod + '</strong>이며, 이는 가까운 관계에서 내가 기대하거나 끌리는 방식의 한 단면으로 읽습니다. 지장간은 ' + C.esc(r.detail.filter(function (x) { return x.pos === '일'; })[0].hidden) + '입니다.</p>';
@@ -58,7 +64,7 @@
     h += '<p>' + (any ? '도화살이 있는 명식입니다. 전통 명리에서는 매력과 사교성, 사람의 시선을 끄는 기운으로 풀이합니다. 연애 횟수나 바람기를 뜻하지 않으며, 근거 강도는 낮은 보조 지표입니다.' : '이 기준에서는 도화살이 드러나지 않습니다. 없다고 매력이 없다는 뜻이 아니며, 도화살 자체가 전통에서도 보조 지표입니다.') + (r.timeKnown ? '' : ' 태어난 시각을 모르면 시지는 확인하지 못합니다.') + '</p>';
     var max = Math.max.apply(null, r.count), top = r.count.indexOf(max);
     h += '<h3>오행으로 보는 대화 습관</h3><p>' + (max >= 3 ? EL_LOVE[top] : '오행이 비교적 고르게 퍼져 있어 상황에 맞춰 표현을 바꾸는 편이라고 봅니다.') + '</p>';
-    h += '<p class="disclaimer">연애 사주는 전통 명리의 해석을 소개하는 재미·참고용 정보입니다. 과학적으로 검증된 성격 진단이나 연애 결과의 예언이 아니며, 관계에 대한 판단과 책임은 본인에게 있습니다.</p>';
+    h += '</details>';
     C.show(box, h);
   }
 
